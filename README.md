@@ -1,228 +1,43 @@
-# Stack — CS2 Teammate Finder
+# Stack
 
-A web dashboard where CS2 players post profiles and discover compatible teammates by skill level, role, language, and playtime — connecting via Discord.
+A directory for CS2 players looking for teammates. Players list their usual hours, FACEIT level, role, language and Discord handle. The interface is available in English and Russian.
 
-## Demo
+[Two-minute demo](https://drive.google.com/file/d/19ewu_aCA_JNCLKajCm1XeDKgmRE3DZhn/view) · [Project slides](presentation.html) · [Local setup](QUICKSTART.md)
 
-![Stack Dashboard Screenshot](https://via.placeholder.com/800x450/0a1f28/22d3c5?text=Stack+—+CS2+Teammate+Finder)
+## Try it
 
-**Product context:**
+From a checkout with Docker Compose installed, run `docker compose up -d --build` and open [localhost](http://localhost/). The directory starts empty on a new database.
 
-- **End users:** CS2 (Counter-Strike 2) players, primarily students and casual-to-competitive gamers, who want to build a reliable team for Faceit matchmaking.
-- **Problem:** Players queueing solo are matched with random teammates who may differ significantly in skill level, communication language, availability, or attitude — leading to frustrating, unproductive matches.
-- **Solution:** Stack lets players create a public profile (Faceit level, role, language, play style, available hours, Discord) and browse others' profiles with filters. Players contact each other directly via Discord, making it fast and frictionless to form a coordinated, non-toxic stack.
+1. Choose **Create profile** and enter the profile details, including your usual hours. Use a fictional Discord handle for the demo.
+2. Open **Players**. Filter by level, role or language, then open a card to copy the player's Discord handle.
+3. Choose **Only my profiles** to edit or delete a profile from the same browser.
 
-## Features
+Stack uses a browser session for edits. There are no user accounts, invitations or private messages. Players arrange the game on Discord.
 
-### Implemented
-- ✅ Create player profile with nickname, Faceit level, age, language, role, play style, playtime, and Discord
-- ✅ Browse all player profiles in a filterable directory
-- ✅ Filter by language, role, play style, Faceit level range, age range
-- ✅ Sort by newest, age, or Faceit level
-- ✅ Edit and delete your own profiles (session-based ownership)
-- ✅ Copy Discord username with one click
-- ✅ Responsive design with modern dark gaming aesthetic
-- ✅ REST API with PostgreSQL backend
-- ✅ Session-based authentication for profile management
-- ✅ Dockerized deployment (frontend, backend, database)
+## How it works
 
-### Not Yet Implemented
-- ⬜ Discord OAuth login
-- ⬜ Profile likes/matches
-- ⬜ Real-time notifications
-- ⬜ Team formation requests
-- ⬜ Player rating/reputation system
+The [client](script-api.js) sends requests to the same origin that serves the page. [Nginx](nginx.conf) forwards `/api/` to [Express](backend/src/server.js). The [player routes](backend/src/routes/players.js) apply filters and sorting in PostgreSQL.
 
-## Usage
+For example, this lists players between levels 5 and 8, highest level first.
 
-1. Open the application in your browser
-2. **To find teammates:** Browse the player directory and use filters to narrow down results. Click on any profile to see full details and copy their Discord username
-3. **To create a profile:** Scroll to "Заполнить анкету" (Fill out form), enter your details, and click "Добавить анкету" (Add profile)
-4. **To edit/delete your profiles:** Your profiles are highlighted in orange. Click "Редактировать" to edit or "Удалить" to delete
+```bash
+curl 'http://localhost/api/players?level_min=5&level_max=8&sort=level-desc'
+```
+
+| Request | Action |
+| --- | --- |
+| `GET /api/health` | Check the API |
+| `GET /api/players` | List and filter profiles |
+| `GET /api/players/:id` | Read a profile |
+| `POST /api/players` | Create a profile |
+| `PUT /api/players/:id` | Edit a profile |
+| `DELETE /api/players/:id` | Delete a profile |
+| `DELETE /api/players/session/all` | Remove the current session's profiles |
 
 ## Deployment
 
-### Prerequisites
+For a local demo on Ubuntu 24.04, install Git, Docker Engine and the Docker Compose plugin. The [Compose file](docker-compose.yml) runs Nginx, Node.js 20 and PostgreSQL 16. The setup uses development defaults. Keep it on a local machine and use sample profiles.
 
-The VM should run **Ubuntu 24.04** (or any Linux distribution with Docker support).
+See the [startup and shutdown commands](QUICKSTART.md) and [manual checks](CHECKLIST.md).
 
-### What should be installed on the VM
-
-1. **Docker** (version 24+)
-2. **Docker Compose** (version 2.20+, included with Docker Desktop)
-3. **Git** (to clone the repository)
-
-### Step-by-step deployment instructions
-
-#### Option 1: Docker Compose (Recommended)
-
-```bash
-# 1. Clone the repository
-git clone https://github.com/YOUR_USERNAME/se-toolkit-hackathon.git
-cd se-toolkit-hackathon
-
-# 2. Start all services
-docker compose up -d --build
-
-# 3. Check that services are running
-docker compose ps
-
-# 4. View logs
-docker compose logs -f
-
-# 5. Open in browser
-# Navigate to http://YOUR_VM_IP
-```
-
-The application will be available at:
-- **Frontend:** http://localhost (port 80)
-- **Backend API:** http://localhost:3001/api
-- **Database:** localhost:5432
-
-#### Option 2: Manual Setup (Development)
-
-```bash
-# 1. Start PostgreSQL
-docker run -d \
-  --name stack-db \
-  -e POSTGRES_DB=stack_db \
-  -e POSTGRES_USER=postgres \
-  -e POSTGRES_PASSWORD=postgres \
-  -p 5432:5432 \
-  postgres:16-alpine
-
-# 2. Start backend
-cd backend
-cp .env.example .env
-npm install
-npm run db:init
-npm run db:seed
-npm run dev
-
-# 3. Serve frontend (use any static file server)
-cd ..
-npx serve . -l 3000
-```
-
-#### Option 3: Production with Nginx Reverse Proxy
-
-```bash
-# 1. Deploy with docker-compose (see Option 1)
-
-# 2. Set up Nginx as reverse proxy (if not using docker-compose)
-sudo apt update
-sudo apt install nginx -y
-
-# 3. Configure Nginx
-sudo nano /etc/nginx/sites-available/stack
-
-# Add this configuration:
-server {
-    listen 80;
-    server_name your-domain.com;
-
-    location / {
-        proxy_pass http://localhost:80;
-        proxy_set_header Host $host;
-        proxy_set_header X-Real-IP $remote_addr;
-    }
-}
-
-# 4. Enable the site
-sudo ln -s /etc/nginx/sites-available/stack /etc/nginx/sites-enabled/
-sudo nginx -t
-sudo systemctl reload nginx
-
-# 5. Set up SSL with Let's Encrypt (optional but recommended)
-sudo apt install certbot python3-certbot-nginx -y
-sudo certbot --nginx -d your-domain.com
-```
-
-### Environment Variables
-
-Create `backend/.env` based on `backend/.env.example`:
-
-```env
-PORT=3001
-DB_HOST=db
-DB_PORT=5432
-DB_NAME=stack_db
-DB_USER=postgres
-DB_PASSWORD=postgres
-SESSION_SECRET=change-this-to-a-random-string
-NODE_ENV=production
-FRONTEND_URL=http://your-domain.com
-```
-
-### Useful Docker Commands
-
-```bash
-# Stop all services
-docker compose down
-
-# Rebuild after code changes
-docker compose up -d --build
-
-# View backend logs
-docker compose logs backend
-
-# Access database directly
-docker compose exec db psql -U postgres -d stack_db
-
-# Restart a specific service
-docker compose restart backend
-```
-
-## Architecture
-
-```
-┌─────────────┐
-│   Nginx     │ :80 (Frontend + reverse proxy)
-│  (Alpine)   │
-└──────┬──────┘
-       │
-       │ /api/* → proxy
-       │
-┌──────▼──────┐
-│   Express   │ :3001 (Backend API)
-│   Node.js   │
-└──────┬──────┘
-       │
-       │ SQL queries
-       │
-┌──────▼──────┐
-│ PostgreSQL  │ :5432 (Database)
-│   16 Alpine │
-└─────────────┘
-```
-
-## API Endpoints
-
-| Method | Endpoint | Description |
-|--------|----------|-------------|
-| GET | `/api/players` | Get all players (with query params for filtering) |
-| GET | `/api/players/:id` | Get single player |
-| POST | `/api/players` | Create new player profile |
-| PUT | `/api/players/:id` | Update player profile (own only) |
-| DELETE | `/api/players/:id` | Delete player profile (own only) |
-| DELETE | `/api/players/session/all` | Delete all own profiles |
-| GET | `/api/health` | Health check |
-
-## Tech Stack
-
-- **Frontend:** Vanilla HTML/CSS/JavaScript
-- **Backend:** Node.js + Express
-- **Database:** PostgreSQL 16
-- **Deployment:** Docker + Docker Compose
-- **Web Server:** Nginx (Alpine)
-
-## License
-
-This project is licensed under the MIT License — see the [LICENSE](LICENSE) file for details.
-
-## Author
-
-**Your Name**  
-University: Innopolis University  
-Email: d.danielian@innopolis.university  
-Group: DSAI-02
+David Danielian · Innopolis University · [MIT license](LICENSE)
